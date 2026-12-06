@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Darts 20">
+<meta name="theme-color" content="#0f1115">
+<title>Darts 20 — тренировка</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --bg2: #171a21;
+    --card: #1e222b;
+    --card2: #262b36;
+    --text: #eef1f6;
+    --muted: #8b93a3;
+    --accent: #4f8cff;
+    --green: #34c759;
+    --red: #ff453a;
+    --gold: #ffd60a;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app {
+    display: flex; flex-direction: column;
+    height: 100vh; height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---------- Экран ---------- */
+  .screen { flex: 1; display: none; flex-direction: column; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .screen.active { display: flex; }
+
+  h1 { font-size: 26px; font-weight: 800; margin: 4px 0 2px; letter-spacing: -0.5px; }
+  h2 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 22px 0 10px; text-transform: uppercase; letter-spacing: 0.6px; }
+
+  /* ---------- Стартовый экран ---------- */
+  .hero { text-align: center; margin-top: 8vh; }
+  .hero .logo {
+    width: 84px; height: 84px; margin: 0 auto 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #6aa8ff, #2a5fd6 70%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 40px; box-shadow: 0 10px 30px rgba(79,140,255,.4);
+  }
+  .hero p { color: var(--muted); margin: 6px 0 0; font-size: 15px; }
+
+  .length-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px;
+  }
+  .length-btn {
+    background: var(--card); border: 1.5px solid transparent;
+    border-radius: var(--radius); padding: 18px 6px;
+    color: var(--text); font-size: 20px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform .1s, border-color .15s, background .15s;
+    cursor: pointer;
+  }
+  .length-btn small { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .length-btn.selected { border-color: var(--accent); background: #1b2436; }
+  .length-btn:active { transform: scale(.96); }
+
+  .cta {
+    margin-top: auto; padding-top: 16px;
+  }
+  .btn-primary {
+    width: 100%; padding: 18px; border: none; border-radius: var(--radius);
+    background: linear-gradient(180deg, #5b96ff, #3a7bff);
+    color: #fff; font-size: 18px; font-weight: 700;
+    box-shadow: 0 8px 24px rgba(58,123,255,.35);
+    cursor: pointer; transition: transform .1s;
+  }
+  .btn-primary:active { transform: scale(.97); }
+  .btn-primary:disabled { opacity: .4; box-shadow: none; }
+
+  /* ---------- Экран тренировки ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .topbar .title { font-size: 17px; font-weight: 700; }
+  .icon-btn {
+    background: var(--card); border: none; color: var(--muted);
+    width: 40px; height: 40px; border-radius: 12px; font-size: 18px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:active { background: var(--card2); }
+
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat-card {
+    background: var(--card); border-radius: 14px; padding: 10px 8px; text-align: center;
+  }
+  .stat-card .val { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .stat-card .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+  .stat-card.hl .val { color: var(--gold); }
+
+  /* Дротики текущего подхода */
+  .darts {
+    display: flex; gap: 8px; margin: 14px 0 8px;
+  }
+  .dart-slot {
+    flex: 1; height: 62px; border-radius: 14px;
+    background: var(--bg2); border: 1.5px dashed #2e3442;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 20px;
+  }
+  .dart-slot.filled { border-style: solid; border-color: #2e3442; background: var(--card); }
+  .dart-slot .sub { font-size: 10px; color: var(--muted); font-weight: 500; margin-top: 1px; }
+  .dart-slot.t20 { color: var(--gold); }
+  .dart-slot.d20 { color: var(--accent); }
+  .dart-slot.s20 { color: var(--green); }
+  .dart-slot.miss { color: var(--red); }
+
+  /* Кнопки ввода */
+  .input-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto;
+  }
+  .hit-btn {
+    border: none; border-radius: var(--radius);
+    padding: 22px 10px; font-size: 19px; font-weight: 800;
+    color: #fff; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: transform .08s, filter .15s;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  }
+  .hit-btn small { font-size: 11px; font-weight: 600; opacity: .85; }
+  .hit-btn:active { transform: scale(.95); filter: brightness(.9); }
+  .hit-btn:disabled { opacity: .35; box-shadow: none; }
+  .hit-btn.t20 { background: linear-gradient(180deg, #ffd60a, #f0b400); color: #221a00; }
+  .hit-btn.d20 { background: linear-gradient(180deg, #5b96ff, #3a7bff); }
+  .hit-btn.s20 { background: linear-gradient(180deg, #3ddc6f, #22b955); color: #06230f; }
+  .hit-btn.miss { background: linear-gradient(180deg, #3a3f4b, #2a2e38); }
+
+  .undo-btn {
+    margin-top: 10px; width: 100%; padding: 14px;
+    border: none; border-radius: 14px; background: var(--card);
+    color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .undo-btn:active { background: var(--card2); }
+  .undo-btn:disabled { opacity: .35; }
+
+  /* ---------- Статистика / история ---------- */
+  .best-card {
+    background: linear-gradient(135deg, #1e2a45, #1a1f2e);
+    border: 1px solid #2b3a5c;
+    border-radius: var(--radius); padding: 18px; margin-top: 4px;
+  }
+  .best-card .big { font-size: 34px; font-weight: 800; color: var(--gold); letter-spacing: -1px; }
+  .best-card .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .session {
+    background: var(--card); border-radius: 14px; padding: 14px;
+    margin-bottom: 10px;
+  }
+  .session .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .session .date { font-size: 13px; color: var(--muted); }
+  .session .score { font-size: 20px; font-weight: 800; }
+  .session .meta { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .session .meta b { color: var(--text); font-weight: 700; }
+  .session.best { border: 1.5px solid rgba(255,214,10,.4); }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; line-height: 1.5; }
+
+  .clear-btn {
+    margin-top: 12px; width: 100%; padding: 14px; border: none;
+    border-radius: 14px; background: transparent; color: var(--red);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+
+  /* ---------- Модалка завершения ---------- */
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: none; align-items: center; justify-content: center;
+    padding: 24px; z-index: 100; backdrop-filter: blur(6px);
+  }
+  .modal.show { display: flex; }
+  .modal-box {
+    background: var(--bg2); border-radius: 24px; padding: 28px 22px;
+    width: 100%; max-width: 340px; text-align: center;
+    animation: pop .25s ease;
+  }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-box .em { font-size: 44px; margin-bottom: 6px; }
+  .modal-box h3 { margin: 0 0 4px; font-size: 22px; }
+  .modal-box .final { font-size: 40px; font-weight: 800; color: var(--gold); letter-spacing: -1px; }
+  .modal-box .sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+
+  /* ---------- Нижняя навигация ---------- */
+  .tabbar {
+    display: flex; border-top: 1px solid #232833;
+    background: var(--bg2);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tab {
+    flex: 1; padding: 10px 0 8px; border: none; background: transparent;
+    color: var(--muted); font-size: 11px; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    cursor: pointer;
+  }
+  .tab .ico { font-size: 20px; }
+  .tab.active { color: var(--accent); }
+  .tabbar.hidden { display: none; }
+
+  .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ЭКРАН 1: Старт -->
+  <section class="screen active" id="screen-home">
+    <div class="hero">
+      <div class="logo">🎯</div>
+      <h1>Darts 20</h1>
+      <p>Тренировка сектора 20</p>
+    </div>
+
+    <h2>Длина сессии</h2>
+    <div class="length-grid" id="lengthGrid"></div>
+
+    <div class="cta">
+      <button class="btn-primary" id="startBtn" disabled>Начать тренировку</button>
+    </div>
+  </section>
+
+  <!-- ЭКРАН 2: Тренировка -->
+  <section class="screen" id="screen-train">
+    <div class="topbar">
+      <div class="title">Подход <span id="visitNum">1</span> / <span id="visitTotal">10</span></div>
+      <button class="icon-btn" id="endBtn" title="Завершить">✕</button>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card hl">
+        <div class="val" id="statTotal">0</div>
+        <div class="lbl">Всего</div>
+      </div>
+      <div class="stat-card">
+        <div class="val" id="statAvg">0.0</div>
+        <div class="lbl">Avg / подход</div>
+      </div>
+      <div class="stat-card">
+        <div class="val" id="statPct">0%</div>
+        <div class="lbl">В сектор 20</div>
+      </div>
+    </div>
+
+    <div class="darts" id="dartsRow">
+      <div class="dart-slot" data-i="0">—</div>
+      <div class="dart-slot" data-i="1">—</div>
+      <div class="dart-slot" data-i="2">—</div>
+    </div>
+
+    <button class="undo-btn" id="undoBtn" disabled>↺ Отменить последний дротик</button>
+
+    <div class="spacer"></div>
+
+    <div class="input-grid">
+      <button class="hit-btn t20" data-val="T20">T20<small>60 очков</small></button>
+      <button class="hit-btn d20" data-val="D20">D20<small>40 очков</small></button>
+      <button class="hit-btn s20" data-val="S20">S20<small>20 очков</small></button>
+      <button class="hit-btn miss" data-val="MISS">Мимо<small>0 очков</small></button>
+    </div>
+  </section>
+
+  <!-- ЭКРАН 3: Статистика -->
+  <section class="screen" id="screen-stats">
+    <h1>Прогресс</h1>
+
+    <div id="bestBlock"></div>
+
+    <h2>История сессий</h2>
+    <div id="historyList"></div>
+    <button class="clear-btn" id="clearBtn">Очистить историю</button>
+  </section>
+
+  <!-- Нижняя навигация -->
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-tab="home"><span class="ico">🎯</span>Тренировка</button>
+    <button class="tab" data-tab="stats"><span class="ico">📊</span>Прогресс</button>
+  </nav>
+
+</div>
+
+<!-- Модалка завершения -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="em" id="modalEmoji">🏁</div>
+    <h3 id="modalTitle">Тренировка завершена</h3>
+    <div class="final" id="modalFinal">0</div>
+    <div class="sub" id="modalSub">очков</div>
+    <button class="btn-primary" id="modalOk">Готово</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const LS_KEY = 'darts20_history_v1';
+  const LENGTHS = [10, 20, 30];
+  const POINTS = { T20: 60, D20: 40, S20: 20, MISS: 0 };
+
+  // ---------- Состояние ----------
+  let selectedLength = null;
+  let session = null; // { totalVisits, visits: [ [dart,...], ... ], dartsInSector, dartsThrown, totalScore }
+  let history = loadHistory();
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const screens = {
+    home: $('screen-home'),
+    train: $('screen-train'),
+    stats: $('screen-stats'),
+  };
+  const tabbar = $('tabbar');
+
+  // ---------- Утилиты ----------
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  }
+  function saveHistory() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(history)); } catch {}
+  }
+  function showScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+    tabbar.classList.toggle('hidden', name === 'train');
+  }
+  function dateFmt(ts) {
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  // ---------- Экран старта ----------
+  const grid = $('lengthGrid');
+  LENGTHS.forEach(len => {
+    const b = document.createElement('button');
+    b.className = 'length-btn';
+    b.innerHTML = `${len}<small>подходов</small>`;
+    b.addEventListener('click', () => {
+      selectedLength = len;
+      [...grid.children].forEach(c => c.classList.remove('selected'));
+      b.classList.add('selected');
+      $('startBtn').disabled = false;
+    });
+    grid.appendChild(b);
+  });
+
+  $('startBtn').addEventListener('click', () => {
+    if (!selectedLength) return;
+    startSession(selectedLength);
+  });
+
+  // ---------- Логика сессии ----------
+  function startSession(totalVisits) {
+    session = {
+      totalVisits,
+      visits: Array.from({ length: totalVisits }, () => []),
+      currentVisit: 0,
+      totalScore: 0,
+      dartsInSector: 0,
+      dartsThrown: 0,
+    };
+    $('visitTotal').textContent = totalVisits;
+    renderSession();
+    showScreen('train');
+  }
+
+  function currentVisitArr() {
+    return session.visits[session.currentVisit];
+  }
+
+  function addDart(type) {
+    if (!session) return;
+    if (session.currentVisit >= session.totalVisits) return;
+    if (currentVisitArr().length >= 3) return;
+
+    currentVisitArr().push(type);
+    session.totalScore += POINTS[type];
+    session.dartsThrown++;
+    if (type !== 'MISS') session.dartsInSector++;
+
+    // Автопереход к следующему подходу
+    if (currentVisitArr().length === 3) {
+      if (session.currentVisit === session.totalVisits - 1) {
+        // последний подход — завершаем
+        finishSession();
+        return;
+      }
+      session.currentVisit++;
+    }
+    renderSession();
+  }
+
+  function undoDart() {
+    if (!session) return;
+    let vi = session.currentVisit;
+    // Если текущий подход пустой — уходим на предыдущий
+    if (currentVisitArr().length === 0 && vi > 0) {
+      vi--;
+      session.currentVisit = vi;
+    }
+    const arr = session.visits[vi];
+    if (arr.length === 0) return;
+
+    const removed = arr.pop();
+    session.totalScore -= POINTS[removed];
+    session.dartsThrown--;
+    if (removed !== 'MISS') session.dartsInSector--;
+    renderSession();
+  }
+
+  function finishSession() {
+    // Сохраняем сессию
+    const avg = session.dartsThrown ? (session.totalScore / (session.dartsThrown / 3)) : 0;
+    const pct = session.dartsThrown ? (session.dartsInSector / session.dartsThrown) * 100 : 0;
+
+    const record = {
+      ts: Date.now(),
+      length: session.totalVisits,
+      score: session.totalScore,
+      avg: +avg.toFixed(2),
+      pct: +pct.toFixed(1),
+      dartsThrown: session.dartsThrown,
+      dartsInSector: session.dartsInSector,
+    };
+    history.push(record);
+    // Сортируем по времени возрастания для удобства
+    history.sort((a, b) => a.ts - b.ts);
+    saveHistory();
+
+    // Модалка
+    const bestBefore = history
+      .filter(r => r.ts !== record.ts)
+      .reduce((m, r) => Math.max(m, r.score), 0);
+    $('modalEmoji').textContent = record.score > bestBefore ? '🏆' : '🏁';
+    $('modalTitle').textContent = record.score > bestBefore ? 'Новый рекорд!' : 'Тренировка завершена';
+    $('modalFinal').textContent = record.score;
+    $('modalSub').textContent = `очков · Avg ${avg.toFixed(1)} · ${pct.toFixed(0)}% в сектор`;
+    $('modal').classList.add('show');
+
+    session = null;
+  }
+
+  $('modalOk').addEventListener('click', () => {
+    $('modal').classList.remove('show');
+    renderStats();
+    showScreen('home');
+    // сброс выбора
+    selectedLength = null;
+    [...grid.children].forEach(c => c.classList.remove('selected'));
+    $('startBtn').disabled = true;
+  });
+
+  // ---------- Рендер тренировки ----------
+  function renderSession() {
+    if (!session) return;
+    const vi = session.currentVisit;
+    $('visitNum').textContent = Math.min(vi + 1, session.totalVisits);
+
+    const arr = session.visits[vi] || [];
+    const slots = document.querySelectorAll('.dart-slot');
+    slots.forEach((slot, i) => {
+      slot.className = 'dart-slot';
+      const v = arr[i];
+      if (v) {
+        slot.classList.add('filled');
+        const map = { T20: 't20', D20: 'd20', S20: 's20', MISS: 'miss' };
+        slot.classList.add(map[v]);
+        const label = v === 'MISS' ? 'Мимо' : v;
+        slot.innerHTML = `${label}<div class="sub">${POINTS[v]} очк.</div>`;
+      } else {
+        slot.textContent = '—';
+      }
+    });
+
+    // Статистика
+    $('statTotal').textContent = session.totalScore;
+    const avg = session.dartsThrown
+      ? (session.totalScore / (session.dartsThrown / 3))
+      : 0;
+    $('statAvg').textContent = avg.toFixed(1);
+    const pct = session.dartsThrown
+      ? (session.dartsInSector / session.dartsThrown) * 100
+      : 0;
+    $('statPct').textContent = pct.toFixed(0) + '%';
+
+    // Кнопки
+    const full = arr.length >= 3;
+    document.querySelectorAll('.hit-btn').forEach(b => b.disabled = full);
+    $('undoBtn').disabled = !(session.dartsThrown > 0);
+  }
+
+  // Кнопки ввода
+  document.querySelectorAll('.hit-btn').forEach(btn => {
+    btn.addEventListener('click', () => addDart(btn.dataset.val));
+  });
+  $('undoBtn').addEventListener('click', undoDart);
+
+  // Завершить досрочно
+  $('endBtn').addEventListener('click', () => {
+    if (!session) return;
+    if (session.dartsThrown === 0) {
+      // ничего не введено — просто выходим
+      session = null;
+      showScreen('home');
+      return;
+    }
+    if (confirm('Завершить тренировку досрочно?')) {
+      // Обрезаем до фактически введённых подходов
+      session.totalVisits = session.currentVisit + 1;
+      finishSession();
+    }
+  });
+
+  // ---------- Рендер статистики ----------
+  function renderStats() {
+    const bestBlock = $('bestBlock');
+    const list = $('historyList');
+    list.innerHTML = '';
+
+    if (history.length === 0) {
+      bestBlock.innerHTML = '';
+      list.innerHTML = '<div class="empty">Пока нет завершённых тренировок.<br>Начни первую сессию на вкладке «Тренировка».</div>';
+      $('clearBtn').style.display = 'none';
+      return;
+    }
+    $('clearBtn').style.display = 'block';
+
+    const best = history.reduce((m, r) => r.score > m.score ? r : m, history[0]);
+    const totalSessions = history.length;
+    const totalDarts = history.reduce((s, r) => s + r.dartsThrown, 0);
+    const totalInSector = history.reduce((s, r) => s + r.dartsInSector, 0);
+    const overallPct = totalDarts ? (totalInSector / totalDarts * 100) : 0;
+
+    bestBlock.innerHTML = `
+      <div class="best-card">
+        <div class="lbl">Лучший результат</div>
+        <div class="big">${best.score}</div>
+        <div class="lbl" style="margin-top:6px">${best.length} подходов · Avg ${best.avg} · ${best.pct}% в сектор</div>
+        <div class="lbl" style="margin-top:10px; color:var(--muted)">
+          Сессий: <b style="color:var(--text)">${totalSessions}</b> ·
+          Всего дротиков: <b style="color:var(--text)">${totalDarts}</b> ·
+          Средний % в сектор: <b style="color:var(--text)">${overallPct.toFixed(1)}%</b>
+        </div>
+      </div>
+    `;
+
+    // Новые сверху
+    const sorted = [...history].sort((a, b) => b.ts - a.ts);
+    sorted.forEach(r => {
+      const el = document.createElement('div');
+      el.className = 'session' + (r.score === best.score ? ' best' : '');
+      el.innerHTML = `
+        <div class="head">
+          <span class="date">${dateFmt(r.ts)}</span>
+          <span class="score">${r.score}</span>
+        </div>
+        <div class="meta">
+          <span>${r.length} подх.</span>
+          <span>Avg <b>${r.avg}</b></span>
+          <span>В сектор <b>${r.pct}%</b></span>
+        </div>
+      `;
+      list.appendChild(el);
+    });
+  }
+
+  $('clearBtn').addEventListener('click', () => {
+    if (confirm('Удалить всю историю тренировок?')) {
+      history = [];
+      saveHistory();
+      renderStats();
+    }
+  });
+
+  // ---------- Таббар ----------
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const name = tab.dataset.tab;
+      if (name === 'stats') {
+        renderStats();
+        showScreen('stats');
+      } else {
+        // если сессия идёт — на экран тренировки
+        if (session) showScreen('train');
+        else showScreen('home');
+      }
+    });
+  });
+
+  // ---------- Инициализация ----------
+  renderStats();
+})();
+</script>
+</body>
+</html>
