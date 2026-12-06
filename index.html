@@ -36,7 +36,6 @@
     border: 2px solid #2a3448; }
   .hero p { color: var(--muted); margin: 6px 0 0; font-size: 15px; }
 
-  /* Шапка с фото для экранов тренировки и прогресса */
   .screen-head {
     display: flex; align-items: center; gap: 14px; margin-bottom: 14px;
   }
@@ -86,7 +85,6 @@
     border-radius: 12px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .icon-btn:active { background: var(--card2); }
 
-  /* Баннер цели */
   .target-banner {
     background: linear-gradient(135deg, #2a3448, #1e2533);
     border: 1.5px solid #3a4a6a;
@@ -194,6 +192,42 @@
   .clear-btn { margin-top: 12px; width: 100%; padding: 14px; border: none; border-radius: 14px;
     background: transparent; color: var(--red); font-size: 14px; font-weight: 600; cursor: pointer; }
 
+  /* Кнопки бэкапа */
+  .backup-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;
+  }
+  .backup-btn {
+    padding: 14px 10px; border: none; border-radius: 14px; cursor: pointer;
+    font-size: 13px; font-weight: 700; text-align: center;
+    transition: transform .1s;
+  }
+  .backup-btn:active { transform: scale(.97); }
+  .backup-btn.save { background: linear-gradient(180deg, #3ddc6f, #22b955); color: #06230f; }
+  .backup-btn.load { background: var(--card); color: var(--text); border: 1.5px solid #2e3442; }
+  .backup-hint { font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; line-height: 1.4; }
+
+  /* Плашка напоминания в модалке */
+  .backup-reminder {
+    margin-top: 14px; padding: 12px;
+    background: rgba(255,214,10,.08);
+    border: 1px solid rgba(255,214,10,.3);
+    border-radius: 14px;
+    text-align: left;
+  }
+  .backup-reminder .br-text {
+    font-size: 12px; color: var(--text); line-height: 1.4; margin-bottom: 10px;
+  }
+  .backup-reminder .br-text b { color: var(--gold); }
+  .backup-reminder .br-actions {
+    display: flex; gap: 8px;
+  }
+  .backup-reminder .br-actions button {
+    flex: 1; padding: 10px; border: none; border-radius: 10px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .br-yes { background: linear-gradient(180deg, #3ddc6f, #22b955); color: #06230f; }
+  .br-no { background: var(--card); color: var(--muted); }
+
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none;
     align-items: center; justify-content: center; padding: 24px; z-index: 100; backdrop-filter: blur(6px); }
   .modal.show { display: flex; }
@@ -275,6 +309,13 @@
     <div id="distBlock"></div>
     <h2>Рекорды</h2>
     <div id="extrasBlock"></div>
+    <h2>Резервная копия</h2>
+    <div class="backup-actions">
+      <button class="backup-btn save" id="backupSaveBtn">📥 Скачать копию</button>
+      <button class="backup-btn load" id="backupLoadBtn">📂 Загрузить копию</button>
+    </div>
+    <div class="backup-hint" id="backupHint"></div>
+    <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none">
     <h2>История сессий</h2>
     <div id="historyList"></div>
     <button class="clear-btn" id="clearBtn">Очистить историю</button>
@@ -293,7 +334,14 @@
     <div class="final" id="modalFinal">0</div>
     <div class="sub" id="modalSub">очков</div>
     <div id="modalExtra" style="font-size:12px;color:var(--muted);margin-bottom:18px;line-height:1.6"></div>
-    <button class="btn-primary" id="modalOk">Готово</button>
+    <div id="backupReminder" class="backup-reminder" style="display:none">
+      <div class="br-text" id="brText"></div>
+      <div class="br-actions">
+        <button class="br-yes" id="brYes">Скачать</button>
+        <button class="br-no" id="brNo">Позже</button>
+      </div>
+    </div>
+    <button class="btn-primary" id="modalOk" style="margin-top:14px">Готово</button>
   </div>
 </div>
 
@@ -310,6 +358,7 @@
   'use strict';
 
   const LS_KEY = 'darts_history_v2';
+  const LS_BACKUP_META = 'darts_backup_meta_v1';
   const LENGTHS = [10, 20, 30];
   const POINTS = { T20: 60, D20: 40, S20: 20, MISS: 0 };
 
@@ -478,6 +527,11 @@
     const p = n => String(n).padStart(2, '0');
     return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
+  function fileDate(ts) {
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+  }
 
   function dartPoints(kind) {
     if (kind === 'MISS' || kind === 'BULL_MISS') return 0;
@@ -527,6 +581,81 @@
       next = RANKS_MALE[RANKS_MALE.length - 1];
     }
     return { rank, next, diff: next ? (next.min - score) : 0 };
+  }
+
+  // ==================== БЭКАП ====================
+  function loadBackupMeta() {
+    try {
+      const raw = localStorage.getItem(LS_BACKUP_META);
+      return raw ? JSON.parse(raw) : { lastBackupTs: 0, sessionsAtLastBackup: 0 };
+    } catch { return { lastBackupTs: 0, sessionsAtLastBackup: 0 }; }
+  }
+  function saveBackupMeta(meta) {
+    try { localStorage.setItem(LS_BACKUP_META, JSON.stringify(meta)); } catch {}
+  }
+
+  function downloadBackup() {
+    const meta = loadBackupMeta();
+    const now = Date.now();
+    const payload = {
+      app: 'darts',
+      version: 2,
+      exportedAt: now,
+      count: history.length,
+      sessions: history,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `darts-backup-${fileDate(now)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+    meta.lastBackupTs = now;
+    meta.sessionsAtLastBackup = history.length;
+    saveBackupMeta(meta);
+    updateBackupHint();
+  }
+
+  function updateBackupHint() {
+    const hint = $('backupHint');
+    if (!hint) return;
+    const meta = loadBackupMeta();
+    if (!meta.lastBackupTs) {
+      hint.textContent = 'Резервная копия ещё не создавалась.';
+      return;
+    }
+    const days = Math.floor((Date.now() - meta.lastBackupTs) / (1000 * 60 * 60 * 24));
+    const newSessions = history.length - (meta.sessionsAtLastBackup || 0);
+    const dateStr = dateFmt(meta.lastBackupTs);
+    let txt = `Последняя копия: ${dateStr}`;
+    if (days >= 1) txt += ` (${days} дн. назад)`;
+    if (newSessions > 0) txt += ` · новых сессий с тех пор: ${newSessions}`;
+    hint.textContent = txt;
+  }
+
+  function shouldRemindBackup() {
+    const meta = loadBackupMeta();
+    if (!history.length) return false;
+    if (!meta.lastBackupTs) return history.length >= 5;
+    const days = (Date.now() - meta.lastBackupTs) / (1000 * 60 * 60 * 24);
+    const newSessions = history.length - (meta.sessionsAtLastBackup || 0);
+    return days >= 7 || newSessions >= 5;
+  }
+
+  function showBackupReminder() {
+    if (!shouldRemindBackup()) return;
+    const meta = loadBackupMeta();
+    const newSessions = history.length - (meta.sessionsAtLastBackup || 0);
+    let reason = '';
+    if (!meta.lastBackupTs) reason = 'Ты ещё ни разу не сохранял резервную копию.';
+    else if (newSessions >= 5) reason = `Накопилось <b>${newSessions}</b> новых сессий без копии.`;
+    else reason = `Прошло больше недели с последней копии.`;
+    $('brText').innerHTML = `💾 ${reason}<br>Сохранить резервную копию сейчас?`;
+    $('backupReminder').style.display = 'block';
   }
 
   // ==================== СТАРТОВЫЙ ЭКРАН ====================
@@ -757,7 +886,9 @@
       (vs.count180 ? `<br>180-х: <b style="color:var(--gold)">${vs.count180}</b>` : '') +
       rankHtml;
 
+    $('backupReminder').style.display = 'none';
     $('modal').classList.add('show');
+    showBackupReminder();
     session = null;
   }
 
@@ -965,6 +1096,8 @@
     const list = $('historyList');
     list.innerHTML = '';
 
+    updateBackupHint();
+
     if (history.length === 0) {
       bestBlock.innerHTML = '';
       $('chartBlock').innerHTML = '';
@@ -1065,6 +1198,61 @@
       saveHistory();
       renderStats();
     }
+  });
+
+  // ==================== БЭКАП: КНОПКИ И ФАЙЛ ====================
+  $('backupSaveBtn').addEventListener('click', () => {
+    if (!history.length) { alert('История пуста — нечего сохранять.'); return; }
+    downloadBackup();
+  });
+
+  $('backupLoadBtn').addEventListener('click', () => {
+    $('backupFileInput').click();
+  });
+
+  $('backupFileInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        const sessions = Array.isArray(data) ? data : (data.sessions || []);
+        if (!Array.isArray(sessions) || sessions.length === 0) {
+          alert('В файле не найдено сессий.');
+          return;
+        }
+        const replace = confirm(`Найдено ${sessions.length} сессий.\n\nOK — заменить текущую историю.\nОтмена — добавить к текущей.`);
+        if (replace) {
+          history = sessions.slice();
+        } else {
+          const existing = new Set(history.map(r => r.ts));
+          sessions.forEach(s => { if (!existing.has(s.ts)) history.push(s); });
+        }
+        history.sort((a, b) => a.ts - b.ts);
+        saveHistory();
+        renderStats();
+        alert('Готово. История обновлена.');
+      } catch (err) {
+        alert('Не удалось прочитать файл: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  $('brYes').addEventListener('click', () => {
+    downloadBackup();
+    $('backupReminder').style.display = 'none';
+  });
+  $('brNo').addEventListener('click', () => {
+    // Откладываем напоминание: сдвигаем «порог» на 3 дня вперёд
+    const meta = loadBackupMeta();
+    meta.lastBackupTs = Date.now() - (7 - 3) * 24 * 60 * 60 * 1000;
+    if (meta.sessionsAtLastBackup == null) meta.sessionsAtLastBackup = history.length - 3;
+    else meta.sessionsAtLastBackup = Math.max(meta.sessionsAtLastBackup, history.length - 3);
+    saveBackupMeta(meta);
+    $('backupReminder').style.display = 'none';
   });
 
   // ==================== ТАББАР ====================
